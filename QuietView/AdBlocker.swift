@@ -21,18 +21,17 @@ final class AdBlocker: NSObject {
         didSet { if level != .off { UserDefaults.standard.set(level.rawValue, forKey: "lastLevel") } }
     }
     /// The level to go back to when the ad blocker is switched on again.
-    var lastLevel: Level { Level(rawValue: UserDefaults.standard.integer(forKey: "lastLevel")) ?? .optimal }
+    var lastLevel: Level { (UserDefaults.standard.object(forKey: "lastLevel") as? Int).flatMap(Level.init) ?? .optimal }
     /// A page of the extension that carries messages, only there while a message is sent.
     private(set) var helper: WKWebView?
 
     private static let scheme = "safari-web-extension"
 
-    let controller: WKWebExtensionController
+    let controller = WKWebExtensionController()
     @ObservationIgnored var window: ExtensionWindow?
     @ObservationIgnored private(set) var context: WKWebExtensionContext?
 
-    init(configuration: WKWebExtensionController.Configuration = .default()) {
-        controller = WKWebExtensionController(configuration: configuration)
+    override init() {
         super.init()
         WKWebExtension.MatchPattern.registerCustomURLScheme(Self.scheme)
         controller.delegate = self
@@ -110,10 +109,21 @@ final class AdBlocker: NSObject {
         page.load(URLRequest(url: url))
         while page.isLoading { try await Task.sleep(for: .milliseconds(50)) }
         return try await page.callAsyncJavaScript("""
-            return await Promise.race([
-                browser.runtime.sendMessage(message),
-                new Promise((_, reject) => setTimeout(() => reject(new Error('No answer')), 120000)),
-            ]);
+            const pause = time => new Promise(resolve => setTimeout(resolve, time));
+            // iOS stops an extension after 30 seconds without messages, even in the middle of its first setup
+            const awake = setInterval(() => browser.runtime.sendMessage({ what: 'app:awake' }), 5000);
+            const end = Date.now() + 300000;
+            try {
+                while (Date.now() < end) {
+                    const answer = await Promise.race([browser.runtime.sendMessage(message), pause(end - Date.now())]);
+                    // An empty answer means that the extension was not listening yet
+                    if (answer !== undefined && answer !== null) { return answer; }
+                    await pause(500);
+                }
+                throw new Error('The ad blocker does not answer.');
+            } finally {
+                clearInterval(awake);
+            }
             """, arguments: ["message": message], contentWorld: .page)
     }
 }
