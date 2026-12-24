@@ -78,7 +78,8 @@ struct AdBlockerTests {
         configuration.webExtensionController = browser.adBlocker.controller
         let page = WKWebView(frame: .zero, configuration: configuration)
         page.load(URLRequest(url: try #require(URL(string: "https://example.com"))))
-        try await wait(seconds: 60) { !page.isLoading }
+        try await wait(seconds: 180) { !page.isLoading }
+        try #require(!page.isLoading, "The simple page did not load, so this says nothing about ads")
         return try await requests(from: page)
     }
 
