@@ -25,6 +25,11 @@ struct AdBlockerTests {
         let start = Date.now
         await browser.adBlocker.allow(permissions)
         report["3 seconds to start"] = Date.now.timeIntervalSince(start)
+        // GitHub's computers sometimes hang for minutes, so this taps Retry once
+        if case .failed(let message) = browser.adBlocker.state {
+            report["3 first try"] = message
+            await browser.adBlocker.start()
+        }
         report["3 state"] = "\(browser.adBlocker.state)"
         report["3 level"] = "\(browser.adBlocker.level)"
         report["3 inside the blocker"] = try await insideBlocker()

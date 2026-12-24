@@ -113,7 +113,7 @@ final class AdBlocker: NSObject {
         defer { helper = nil }
         page.load(URLRequest(url: url))
         while page.isLoading { try await Task.sleep(for: .milliseconds(50)) }
-        _ = try await page.callAsyncJavaScript("""
+        let answer = try await page.callAsyncJavaScript("""
             const pause = time => new Promise(resolve => setTimeout(resolve, time));
             // iOS stops an extension after 30 seconds without messages, even in the middle of its first setup
             const awake = setInterval(() => browser.runtime.sendMessage({ what: 'app:awake' }), 5000);
@@ -125,12 +125,16 @@ final class AdBlocker: NSObject {
                     if (answer !== undefined && answer !== null) { return answer; }
                     await pause(500);
                 }
-                throw new Error('The ad blocker does not answer.');
             } finally {
                 clearInterval(awake);
             }
             """, arguments: ["message": message], contentWorld: .page)
+        guard answer != nil else { throw NoAnswer() }
     }
+}
+
+private struct NoAnswer: LocalizedError {
+    var errorDescription: String? { "It took too long. Please try again." }
 }
 
 extension AdBlocker: WKWebExtensionControllerDelegate {

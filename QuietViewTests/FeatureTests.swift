@@ -97,7 +97,10 @@ struct FeatureTests {
 
     /// Must be last: another website opens in Safari, so the app leaves the screen while a video plays.
     @Test(.timeLimit(.minutes(3))) func soundGoesOnInTheBackground() async throws {
-        try await open(video)
+        // Not a video of the website: that often asks GitHub's computers to sign in
+        browser.webView.loadHTMLString(
+            "<video src='https://media.w3.org/2010/05/sintel/trailer.mp4' playsinline></video>",
+            baseURL: URL(string: "https://m.youtube.com/watch"))
         try await Task.sleep(for: .seconds(8))
         try await js("""
             const video = document.querySelector('video');
