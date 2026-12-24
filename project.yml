@@ -7,7 +7,11 @@ targets:
   QuietView:
     type: application
     platform: iOS
-    sources: QuietView
+    sources:
+      - QuietView
+      # uBlock Origin Lite, built from its source by the GitHub workflow
+      - path: uBOLite
+        type: folder
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: app.quietview
       MARKETING_VERSION: "1.0"

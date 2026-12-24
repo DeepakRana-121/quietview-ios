@@ -14,3 +14,6 @@ Payload/
 *.cer
 *.mobileprovision
 .env*
+
+# uBlock Origin Lite, built from its source by the GitHub workflow
+uBOLite/
