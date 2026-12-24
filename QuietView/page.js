@@ -22,13 +22,19 @@
     const isHidden = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden').get;
     Object.defineProperty(document, 'hidden', { get: () => false });
     Object.defineProperty(document, 'visibilityState', { get: () => 'visible' });
-    let changed = 0;
+    // iOS pauses it too, just before or after the page is hidden. A pause at another time comes from the user.
+    let hiddenAt = 0, pausedAt = 0, video;
+    const goOn = () => {
+        if (isHidden.call(document) && Math.abs(hiddenAt - pausedAt) < 2000) { video.play().catch(() => {}); }
+    };
     addEventListener('visibilitychange', event => {
         event.stopImmediatePropagation();
-        changed = Date.now();
+        hiddenAt = Date.now();
+        goOn();
     }, true);
-    // iOS pauses it too, once, just after the app left the screen. A later pause comes from the user.
     addEventListener('pause', event => {
-        if (isHidden.call(document) && Date.now() - changed < 3000) { event.target.play().catch(() => {}); }
+        video = event.target;
+        pausedAt = Date.now();
+        goOn();
     }, true);
 })();

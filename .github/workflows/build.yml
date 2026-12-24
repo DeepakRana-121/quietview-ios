@@ -85,6 +85,7 @@ jobs:
           - { target: QuietViewTests, suite: AdBlockerTests }
           - { target: QuietViewTests, suite: LinksTests }
           - { target: QuietViewTests, suite: FeatureTests }
+          - { target: QuietViewTests, suite: SoundTests }
           - { target: QuietViewUITests, suite: ScreenTests }
     steps:
       - *code

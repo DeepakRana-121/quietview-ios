@@ -1,5 +1,4 @@
 import Testing
-import UIKit
 import WebKit
 @testable import QuietView
 
@@ -93,42 +92,6 @@ struct FeatureTests {
         #expect(browser.adBlocker.lastLevel == .basic)
         await browser.adBlocker.setLevel(.optimal)
         #expect(browser.adBlocker.level == .optimal)
-    }
-
-    /// Must be last: another website opens in Safari, so the app leaves the screen while a video plays.
-    @Test(.timeLimit(.minutes(3))) func soundGoesOnInTheBackground() async throws {
-        // Not a video of the website: that often asks GitHub's computers to sign in
-        browser.webView.loadHTMLString(
-            "<video src='https://media.w3.org/2010/05/sintel/trailer.mp4' playsinline></video>",
-            baseURL: URL(string: "https://m.youtube.com/watch"))
-        try await Task.sleep(for: .seconds(8))
-        try await js("""
-            const video = document.querySelector('video');
-            window.log = [];
-            const start = Date.now();
-            const hidden = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden').get;
-            const note = name => log.push(name + ' at ' + (Date.now() - start) + ' ms, really hidden ' + hidden.call(document));
-            for (const name of ['pause', 'play', 'playing']) { video.addEventListener(name, () => note(name)); }
-            document.addEventListener('visibilitychange', () => note('the page saw visibilitychange'));
-            // Not awaited: it never ends when the video does not start
-            video.play().catch(error => note('play failed ' + error));
-            return 0;
-            """)
-        try await Task.sleep(for: .seconds(4))
-        await photo("video")
-        let before = try await number("return document.querySelector('video').currentTime")
-        browser.load(URL(string: "https://example.com")!)
-        try await wait(15) { UIApplication.shared.applicationState == .background }
-        say("app state \(UIApplication.shared.applicationState.rawValue) (2 = background), the page is still \(browser.webView.url?.host() ?? "")")
-        for _ in 0..<5 {
-            try await Task.sleep(for: .seconds(5))
-            say("sound: \(before) then \(try await number("return document.querySelector('video').currentTime")) at \(Date.now.formatted(date: .omitted, time: .standard))")
-        }
-        say("events: \(try await browser.webView.callAsyncJavaScript("return log.join('; ')", contentWorld: .page) ?? "")")
-        let after = try await number("return document.querySelector('video').currentTime")
-        #expect(browser.webView.url?.host() == "m.youtube.com")
-        #expect(UIApplication.shared.applicationState == .background)
-        #expect(after - before > 15)
     }
 
     private func crash() async throws {
