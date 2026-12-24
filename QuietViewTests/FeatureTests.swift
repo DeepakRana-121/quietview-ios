@@ -96,7 +96,7 @@ struct FeatureTests {
     }
 
     /// Must be last: another website opens in Safari, so the app leaves the screen while a video plays.
-    @Test func soundGoesOnInTheBackground() async throws {
+    @Test(.timeLimit(.minutes(3))) func soundGoesOnInTheBackground() async throws {
         try await open(video)
         try await Task.sleep(for: .seconds(8))
         try await js("""
@@ -107,7 +107,8 @@ struct FeatureTests {
             const note = name => log.push(name + ' at ' + (Date.now() - start) + ' ms, really hidden ' + hidden.call(document));
             for (const name of ['pause', 'play', 'playing']) { video.addEventListener(name, () => note(name)); }
             document.addEventListener('visibilitychange', () => note('the page saw visibilitychange'));
-            await video.play().catch(error => note('play failed ' + error));
+            // Not awaited: it never ends when the video does not start
+            video.play().catch(error => note('play failed ' + error));
             return 0;
             """)
         try await Task.sleep(for: .seconds(4))

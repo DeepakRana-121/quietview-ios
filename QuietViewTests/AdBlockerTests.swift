@@ -37,7 +37,7 @@ struct AdBlockerTests {
 
         report["5 inside the blocker, later"] = try await insideBlocker()
         await browser.adBlocker.setLevel(.off)
-        #expect(try await adRequests()["doubleclick"] as? String == "loaded")
+        #expect(try await adRequests()["taboola"] as? String == "loaded")
         report["6 on again"] = try await secondsToBlock { await browser.adBlocker.setLevel(.optimal) }
         report["6 inside the blocker, on again"] = try await insideBlocker()
 
@@ -46,8 +46,9 @@ struct AdBlockerTests {
         await browser.adBlocker.setLevel(.optimal)
         #expect(browser.adBlocker.state == .ready)
 
-        #expect(requestsBefore["doubleclick"] as? String == "loaded")
-        #expect(requestsAfter["doubleclick"] as? String == "blocked")
+        // The blocker swaps the other ad files for harmless ones, so those count as loaded
+        #expect(requestsBefore["taboola"] as? String == "loaded")
+        #expect(requestsAfter["taboola"] as? String == "blocked")
         #expect(requestsAfter["not an ad"] as? String == "loaded")
         let video = try #require(report["5 video with blocker"] as? [String: Any])
         #expect(video["removes ad data"] as? Bool == true)
@@ -59,7 +60,7 @@ struct AdBlockerTests {
         await work()
         #expect(browser.adBlocker.state == .ready)
         let ready = Date.now.timeIntervalSince(start)
-        while try await adRequests()["doubleclick"] as? String != "blocked" {
+        while try await adRequests()["taboola"] as? String != "blocked" {
             guard Date.now.timeIntervalSince(start) < 150 else { Issue.record("Ads are not blocked"); break }
             try await Task.sleep(for: .seconds(1))
         }

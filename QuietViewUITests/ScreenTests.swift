@@ -10,7 +10,7 @@ final class ScreenTests: XCTestCase {
         XCTAssert(app.buttons["Allow"].waitForExistence(timeout: 300))
         photo("1 permissions")
         app.buttons["Allow"].tap()
-        XCTAssert(app.buttons["Home"].waitForExistence(timeout: 300))
+        ready(app)
         sleep(20)
         photo("2 home")
 
@@ -26,10 +26,13 @@ final class ScreenTests: XCTestCase {
         sleep(10)
 
         app.buttons["Ad blocker is on"].tap()
-        XCTAssert(app.buttons["Ad blocker is off"].waitForExistence(timeout: 240))
+        XCTAssert(app.buttons["Ad blocker is off"].waitForExistence(timeout: 10))
+        ready(app)
+        sleep(5)
         photo("6 blocker off")
         app.buttons["Ad blocker is off"].tap()
-        XCTAssert(app.buttons["Ad blocker is on"].waitForExistence(timeout: 240))
+        XCTAssert(app.buttons["Ad blocker is on"].waitForExistence(timeout: 10))
+        ready(app)
 
         app.buttons["Settings"].tap()
         XCTAssert(app.buttons["Done"].waitForExistence(timeout: 10))
@@ -58,9 +61,18 @@ final class ScreenTests: XCTestCase {
 
         app.terminate()
         app.launch()
-        XCTAssert(app.buttons["Home"].waitForExistence(timeout: 240), "The second start needs no permission")
+        ready(app)
+        XCTAssertFalse(app.buttons["Allow"].exists, "The second start needs no permission")
         sleep(15)
         photo("13 second start")
+    }
+
+    /// The buttons exist under the setup screen too, so this waits until its text is gone.
+    @MainActor
+    private func ready(_ app: XCUIApplication) {
+        let setup = app.staticTexts["Setting up ad blocker…"]
+        _ = setup.waitForExistence(timeout: 3)
+        XCTAssert(setup.waitForNonExistence(timeout: 300))
     }
 
     @MainActor
