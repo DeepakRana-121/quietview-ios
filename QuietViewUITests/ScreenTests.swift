@@ -77,9 +77,7 @@ final class ScreenTests: XCTestCase {
 
     @MainActor
     private func photo(_ name: String) {
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.name = name
-        picture.lifetime = .keepAlways
-        add(picture)
+        // The simulator writes on the Mac's own disk, so the picture stays even when the test stops early
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(filePath: "/tmp/\(name).png"))
     }
 }

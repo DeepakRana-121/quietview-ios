@@ -76,17 +76,18 @@ jobs:
   test:
     name: Test ${{ matrix.suite }}
     needs: blocker
-    runs-on: macos-26-intel
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { target: QuietViewTests, suite: AdBlockerTests }
-          - { target: QuietViewTests, suite: LinksTests }
-          - { target: QuietViewTests, suite: FeatureTests }
-          - { target: QuietViewTests, suite: SoundTests }
-          - { target: QuietViewUITests, suite: ScreenTests }
+          - { target: QuietViewTests, suite: AdBlockerTests, os: macos-26-intel }
+          - { target: QuietViewTests, suite: LinksTests, os: macos-26-intel }
+          - { target: QuietViewTests, suite: FeatureTests, os: macos-26-intel }
+          - { target: QuietViewTests, suite: SoundTests, os: macos-26-intel }
+          # The Intel computers start at once but are too slow for this one
+          - { target: QuietViewUITests, suite: ScreenTests, os: macos-26 }
     steps:
       - *code
       - *blocker
@@ -111,10 +112,9 @@ jobs:
         timeout-minutes: 4
         run: |
           mkdir -p results
-          cp test.log results/
+          cp test.log /tmp/*.png results/ || true
           cp "$(xcrun simctl get_app_container booted app.quietview data)"/Documents/* results/ || true
           cat results/*.json || true
-          xcrun xcresulttool export attachments --path build/Logs/Test/*.xcresult --output-path results/pictures || true
           xcrun simctl launch --terminate-running-process booted app.quietview
           sleep 30
           xcrun simctl io booted screenshot results/next-start.png
