@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: build
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -77,7 +77,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [SavedTests, FreshTests]
+        include:
+          - { target: QuietViewTests, suite: AdBlockerTests }
+          - { target: QuietViewTests, suite: LinksTests }
+          - { target: QuietViewTests, suite: FeatureTests }
+          - { target: QuietViewUITests, suite: ScreenTests }
     steps:
       - *code
       - *blocker
@@ -96,7 +100,7 @@ jobs:
           xcodebuild test-without-building -project QuietView.xcodeproj -scheme QuietView
           -destination "platform=iOS Simulator,name=iPhone 17" -derivedDataPath build
           -parallel-testing-enabled NO -collect-test-diagnostics never
-          -only-testing:QuietViewTests/${{ matrix.suite }} 2>&1 | tee test.log | grep --line-buffered -E "^(◇|✔|✘|REPORT)|error:|TEST|gpuProcessExited"
+          -only-testing:${{ matrix.target }}/${{ matrix.suite }} 2>&1 | tee test.log | grep --line-buffered -E "^(◇|✔|✘|REPORT)|error:|TEST|gpuProcessExited"
       - name: Show the results
         if: always()
         timeout-minutes: 4

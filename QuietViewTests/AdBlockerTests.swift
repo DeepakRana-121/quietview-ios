@@ -40,10 +40,11 @@ struct AdBlockerTests {
         report["5 inside the blocker, second start"] = try await insideBlocker()
         #expect(browser.adBlocker.state == .ready)
 
-        try await browser.adBlocker.setLevel(.complete)
+        await browser.adBlocker.setLevel(.complete)
         report["6 level"] = "\(browser.adBlocker.level)"
         report["7 video with blocker, complete"] = try await videoPage("complete")
-        try await browser.adBlocker.setLevel(.optimal)
+        await browser.adBlocker.setLevel(.optimal)
+        #expect(browser.adBlocker.state == .ready)
 
         #expect(requestsBefore["doubleclick"] as? String == "loaded")
         #expect(requestsAfter["doubleclick"] as? String == "blocked")
@@ -52,10 +53,14 @@ struct AdBlockerTests {
         #expect(video["removes ad data"] as? Bool == true)
     }
 
-    /// Asks for well-known ad files from a simple page.
+    /// Asks for well-known ad files from a simple page. The app itself opens only YouTube, so this uses its own web view.
     private func adRequests() async throws -> [String: Any] {
-        try await open("https://example.com")
-        return try await run("""
+        let configuration = WKWebViewConfiguration()
+        configuration.webExtensionController = browser.adBlocker.controller
+        let page = WKWebView(frame: .zero, configuration: configuration)
+        page.load(URLRequest(url: try #require(URL(string: "https://example.com"))))
+        try await wait(seconds: 60) { !page.isLoading }
+        let answers = try await page.callAsyncJavaScript("""
             const urls = {
                 'doubleclick': 'https://securepubads.g.doubleclick.net/tag/js/gpt.js',
                 'youtube ad check': 'https://static.doubleclick.net/instream/ad_status.js',
@@ -76,7 +81,8 @@ struct AdBlockerTests {
                 }
             }));
             return result;
-            """)
+            """, contentWorld: .page)
+        return try #require(answers as? [String: Any])
     }
 
     /// Opens a video, tries to play it, and looks for ads.

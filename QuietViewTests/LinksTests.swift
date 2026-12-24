@@ -30,6 +30,10 @@ struct LinksTests {
         #expect(!opensInApp(try #require(URL(string: link))))
     }
 
+    @Test func searchKeepsEverySign() {
+        #expect(searchLink("c++ & é").absoluteString == "https://m.youtube.com/results?search_query=c%2B%2B%20%26%20%C3%A9")
+    }
+
     @Test func shortsOpenAsNormalVideos() throws {
         let short = try #require(URL(string: "https://youtube.com/shorts/a-B_1?si=xyz"))
         #expect(withoutShorts(short)?.absoluteString == "https://m.youtube.com/watch?v=a-B_1")

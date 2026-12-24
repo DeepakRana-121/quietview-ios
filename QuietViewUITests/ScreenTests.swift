@@ -1,0 +1,73 @@
+import XCTest
+
+/// Taps through the app like a person and takes a picture of every screen.
+final class ScreenTests: XCTestCase {
+    @MainActor
+    func testEveryScreen() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        XCTAssert(app.buttons["Allow"].waitForExistence(timeout: 120))
+        photo("1 permissions")
+        app.buttons["Allow"].tap()
+        XCTAssert(app.buttons["Home"].waitForExistence(timeout: 120))
+        sleep(20)
+        photo("2 home")
+
+        app.buttons["Search videos"].tap()
+        app.textFields.firstMatch.typeText("cat music")
+        photo("3 search box")
+        app.buttons["Search"].tap()
+        sleep(15)
+        photo("4 results")
+
+        app.webViews.firstMatch.swipeDown()
+        photo("5 pull to refresh")
+        sleep(10)
+
+        app.buttons["Ad blocker is on"].tap()
+        XCTAssert(app.buttons["Ad blocker is off"].waitForExistence(timeout: 60))
+        photo("6 blocker off")
+        app.buttons["Ad blocker is off"].tap()
+        XCTAssert(app.buttons["Ad blocker is on"].waitForExistence(timeout: 60))
+
+        app.buttons["Settings"].tap()
+        XCTAssert(app.buttons["Done"].waitForExistence(timeout: 10))
+        photo("7 settings")
+        app.switches["Use light theme"].switches.firstMatch.tap()
+        sleep(1)
+        photo("8 settings light")
+        app.buttons["Open-source licences"].tap()
+        sleep(2)
+        photo("9 licences")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Clear cookies and cache"].tap()
+        sleep(1)
+        photo("10 clear")
+        app.buttons["Clear"].tap()
+        XCTAssert(app.alerts.buttons.firstMatch.waitForExistence(timeout: 30))
+        app.alerts.buttons.firstMatch.tap()
+        app.buttons["Done"].tap()
+        sleep(15)
+        photo("11 home light")
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(4)
+        photo("12 landscape")
+        XCUIDevice.shared.orientation = .portrait
+
+        app.terminate()
+        app.launch()
+        XCTAssert(app.buttons["Home"].waitForExistence(timeout: 60), "The second start needs no permission")
+        sleep(15)
+        photo("13 second start")
+    }
+
+    @MainActor
+    private func photo(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+}

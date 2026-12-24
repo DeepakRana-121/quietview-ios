@@ -40,14 +40,12 @@ struct SetupView: View {
                     .buttonStyle(.borderedProminent)
                 Button("Don't allow") { adBlocker.deny() }
             case .failed(let message):
-                Text(message)
-                Button("Retry") { Task { await adBlocker.start() } }
-                    .buttonStyle(.borderedProminent)
+                MessageView(text: message) { Task { await adBlocker.start() } }
             }
         }
         .multilineTextAlignment(.center)
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemBackground))
+        .background(Color("Background"))
     }
 }

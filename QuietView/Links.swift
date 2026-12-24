@@ -15,3 +15,8 @@ func withoutShorts(_ url: URL) -> URL? {
     guard let id = url.absoluteString.firstMatch(of: /^https?:\/\/[^\/]+\/shorts\/([\w-]+)/)?.output.1 else { return nil }
     return URL(string: "https://m.youtube.com/watch?v=\(id)")
 }
+
+func searchLink(_ words: String) -> URL {
+    // Encodes every sign, or YouTube reads "c++" as "c"
+    URL(string: "https://m.youtube.com/results?search_query=\(words.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!)")!
+}

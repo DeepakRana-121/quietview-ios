@@ -17,7 +17,11 @@ final class AdBlocker: NSObject {
     }
 
     private(set) var state = State.loading
-    private(set) var level = Level.optimal
+    private(set) var level = Level.optimal {
+        didSet { if level != .off { UserDefaults.standard.set(level.rawValue, forKey: "lastLevel") } }
+    }
+    /// The level to go back to when the ad blocker is switched on again.
+    var lastLevel: Level { Level(rawValue: UserDefaults.standard.integer(forKey: "lastLevel")) ?? .optimal }
     /// A page of the extension that carries messages, only there while a message is sent.
     private(set) var helper: WKWebView?
 
@@ -64,9 +68,15 @@ final class AdBlocker: NSObject {
         state = .failed("The ad blocker cannot work without these permissions.")
     }
 
-    func setLevel(_ level: Level) async throws {
-        try await send(["what": "setDefaultFilteringMode", "level": level.rawValue])
+    func setLevel(_ level: Level) async {
+        state = .loading
         self.level = level
+        do {
+            try await send(["what": "setDefaultFilteringMode", "level": level.rawValue])
+            state = .ready
+        } catch {
+            state = .failed("The filtering level could not be changed.\n\n\(error.localizedDescription)")
+        }
     }
 
     private func load(_ blocker: WKWebExtension) throws {
