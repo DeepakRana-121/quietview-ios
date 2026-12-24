@@ -51,4 +51,4 @@ With a free account Apple lets the app work for 7 days. Then install it again th
 
 ## Licence
 
-GNU General Public License 3.0, see [LICENSE](LICENSE). The ad blocker is [uBlock Origin Lite](https://github.com/uBlockOrigin/uBOL-home) by Raymond Hill and its contributors, under the same licence. The build makes it from its official source and does not change it.
+GNU General Public License 3.0, see [LICENSE](LICENSE). The ad blocker is [uBlock Origin Lite](https://github.com/uBlockOrigin/uBOL-home) by Raymond Hill and its contributors, under the same licence. The build makes it from its official source with one change: in its `manifest.json` all filter lists are off until the ad blocker switches them on itself. Otherwise iOS forgets some of them at every start.

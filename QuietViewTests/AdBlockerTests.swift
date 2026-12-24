@@ -35,13 +35,13 @@ struct AdBlockerTests {
         report["5 video with blocker"] = try await videoPage("with")
 
         report["5 inside the blocker, later"] = try await insideBlocker()
-        await browser.adBlocker.start()
-        report["5 state after a second start"] = "\(browser.adBlocker.state)"
-        report["5 inside the blocker, second start"] = try await insideBlocker()
-        #expect(browser.adBlocker.state == .ready)
+        report["6 second start"] = try await secondsToBlock { await browser.adBlocker.start() }
+        report["6 inside the blocker, second start"] = try await insideBlocker()
+        await browser.adBlocker.setLevel(.off)
+        #expect(try await adRequests()["doubleclick"] as? String == "loaded")
+        report["6 on again"] = try await secondsToBlock { await browser.adBlocker.setLevel(.optimal) }
 
         await browser.adBlocker.setLevel(.complete)
-        report["6 level"] = "\(browser.adBlocker.level)"
         report["7 video with blocker, complete"] = try await videoPage("complete")
         await browser.adBlocker.setLevel(.optimal)
         #expect(browser.adBlocker.state == .ready)
@@ -51,6 +51,19 @@ struct AdBlockerTests {
         #expect(requestsAfter["not an ad"] as? String == "loaded")
         let video = try #require(report["5 video with blocker"] as? [String: Any])
         #expect(video["removes ad data"] as? Bool == true)
+    }
+
+    /// Until the app says ready, and until an ad request is really blocked.
+    private func secondsToBlock(after work: () async -> Void) async throws -> [Double] {
+        let start = Date.now
+        await work()
+        #expect(browser.adBlocker.state == .ready)
+        let ready = Date.now.timeIntervalSince(start)
+        while try await adRequests()["doubleclick"] as? String != "blocked" {
+            guard Date.now.timeIntervalSince(start) < 150 else { Issue.record("Ads are not blocked"); break }
+            try await Task.sleep(for: .seconds(1))
+        }
+        return [ready, Date.now.timeIntervalSince(start)]
     }
 
     /// Asks for well-known ad files from a simple page. The app itself opens only YouTube, so this uses its own web view.

@@ -34,6 +34,8 @@ struct ContentView: View {
                 button("Settings", "gearshape") { showsSettings = true }
             }
         }
+        // VoiceOver must not reach the buttons under the setup screen
+        .accessibilityHidden(adBlocker.state != .ready)
         .overlay {
             if adBlocker.state != .ready { SetupView(adBlocker: adBlocker) }
         }

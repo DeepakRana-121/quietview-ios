@@ -17,11 +17,14 @@ final class AdBlocker: NSObject {
     }
 
     private(set) var state = State.loading
-    private(set) var level = Level.optimal {
-        didSet { if level != .off { UserDefaults.standard.set(level.rawValue, forKey: "lastLevel") } }
+    private(set) var level = AdBlocker.saved("level") {
+        didSet {
+            UserDefaults.standard.set(level.rawValue, forKey: "level")
+            if level != .off { UserDefaults.standard.set(level.rawValue, forKey: "lastLevel") }
+        }
     }
     /// The level to go back to when the ad blocker is switched on again.
-    var lastLevel: Level { (UserDefaults.standard.object(forKey: "lastLevel") as? Int).flatMap(Level.init) ?? .optimal }
+    var lastLevel: Level { Self.saved("lastLevel") }
     /// A page of the extension that carries messages, only there while a message is sent.
     private(set) var helper: WKWebView?
 
@@ -37,7 +40,11 @@ final class AdBlocker: NSObject {
         controller.delegate = self
     }
 
-    /// Loads the extension, or asks first when it needs permissions the user has not accepted yet.
+    private static func saved(_ key: String) -> Level {
+        (UserDefaults.standard.object(forKey: key) as? Int).flatMap(Level.init) ?? .optimal
+    }
+
+    /// Loads the extension with the saved level, or asks first when it needs permissions the user has not accepted yet.
     func start() async {
         state = .loading
         do {
@@ -48,10 +55,15 @@ final class AdBlocker: NSObject {
                 state = .asking(permissions)
                 return
             }
-            try load(blocker)
-            // The extension answers only after it has set up its filters
-            let answer = try await send(["what": "getDefaultFilteringMode"])
-            level = (answer as? Int).flatMap(Level.init) ?? .optimal
+            if let context, context.isLoaded { try controller.unload(context) }
+            let context = WKWebExtensionContext(for: blocker)
+            self.context = context
+            // Off means not loaded: the extension's own "off" makes iOS prepare all filters again, twice
+            if level != .off {
+                try load(context)
+                // The extension answers only after it has set up its filters
+                try await send(["what": "setDefaultFilteringMode", "level": level.rawValue])
+            }
             state = .ready
         } catch {
             state = .failed("The ad blocker could not start.\n\n\(error.localizedDescription)")
@@ -68,38 +80,28 @@ final class AdBlocker: NSObject {
     }
 
     func setLevel(_ level: Level) async {
-        state = .loading
         self.level = level
-        do {
-            try await send(["what": "setDefaultFilteringMode", "level": level.rawValue])
-            state = .ready
-        } catch {
-            state = .failed("The filtering level could not be changed.\n\n\(error.localizedDescription)")
-        }
+        await start()
     }
 
-    private func load(_ blocker: WKWebExtension) throws {
-        if let context { try? controller.unload(context) }
-        let context = WKWebExtensionContext(for: blocker)
+    private func load(_ context: WKWebExtensionContext) throws {
         // A fixed name keeps the extension's settings when the app starts again
         context.uniqueIdentifier = "uBOLite"
         // uBlock Origin Lite uses its Safari fixes only when its address looks like this
         context.baseURL = URL(string: "\(Self.scheme)://ubolite/")!
-        for permission in blocker.requestedPermissions {
+        for permission in context.webExtension.requestedPermissions {
             context.setPermissionStatus(.grantedExplicitly, for: permission)
         }
-        for pattern in blocker.requestedPermissionMatchPatterns {
+        for pattern in context.webExtension.requestedPermissionMatchPatterns {
             context.setPermissionStatus(.grantedExplicitly, for: pattern)
         }
         try controller.load(context)
         // uBlock Origin Lite switches its filters on when a window gets the focus
         controller.didFocusWindow(window)
-        self.context = context
     }
 
     /// Only pages of the extension can send it messages, so this opens its settings page for a moment.
-    @discardableResult
-    private func send(_ message: [String: Any]) async throws -> Any? {
+    private func send(_ message: [String: Any]) async throws {
         guard let context, let url = context.optionsPageURL, let configuration = context.webViewConfiguration else {
             throw CocoaError(.featureUnsupported)
         }
@@ -108,7 +110,7 @@ final class AdBlocker: NSObject {
         defer { helper = nil }
         page.load(URLRequest(url: url))
         while page.isLoading { try await Task.sleep(for: .milliseconds(50)) }
-        return try await page.callAsyncJavaScript("""
+        _ = try await page.callAsyncJavaScript("""
             const pause = time => new Promise(resolve => setTimeout(resolve, time));
             // iOS stops an extension after 30 seconds without messages, even in the middle of its first setup
             const awake = setInterval(() => browser.runtime.sendMessage({ what: 'app:awake' }), 5000);

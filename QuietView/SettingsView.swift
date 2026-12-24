@@ -21,6 +21,7 @@ struct SettingsView: View {
                         Text("Optimal").tag(AdBlocker.Level.optimal)
                         Text("Complete").tag(AdBlocker.Level.complete)
                     }
+                    .disabled(adBlocker.state != .ready)
                 } header: {
                     Text("Ad blocker")
                 } footer: {
@@ -64,7 +65,7 @@ private struct LicencesView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("QuietView is free software under the GNU General Public License, version 3.")
                 Link("Source code of QuietView", destination: URL(string: "https://github.com/DeepakRana-121/quietview-ios")!)
-                Text("The ad blocker is uBlock Origin Lite by Raymond Hill and its contributors, under the same licence. It was not changed.")
+                Text("The ad blocker is uBlock Origin Lite by Raymond Hill and its contributors, under the same licence. The only change: its filter lists are off in manifest.json until it switches them on itself.")
                 Link("Source code of uBlock Origin Lite", destination: URL(string: "https://github.com/uBlockOrigin/uBOL-home")!)
                 Text(licence ?? "").font(.caption)
             }

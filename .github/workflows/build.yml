@@ -29,6 +29,10 @@ jobs:
           git clone -q --depth 1 --branch "$VERSION" --recurse-submodules --shallow-submodules https://github.com/uBlockOrigin/uBOL-home
           cd uBOL-home/uBlock
           tools/make-mv3.sh safari "$VERSION"
+          # iOS remembers only the lists that the blocker switches on itself, and forgets those that are on in the manifest
+          cd dist/build/uBOLite.safari
+          jq '.declarative_net_request.rule_resources[].enabled = false' manifest.json > new.json
+          mv new.json manifest.json
       - uses: actions/upload-artifact@v7
         with:
           name: uBOLite
