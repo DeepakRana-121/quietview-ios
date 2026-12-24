@@ -90,8 +90,9 @@ final class AdBlocker: NSObject {
     private func load(_ context: WKWebExtensionContext) throws {
         // A fixed name keeps the extension's settings when the app starts again
         context.uniqueIdentifier = "uBOLite"
-        // uBlock Origin Lite uses its Safari fixes only when its address looks like this
-        context.baseURL = URL(string: "\(Self.scheme)://ubolite/")!
+        // uBlock Origin Lite uses its Safari fixes only when its address starts like this.
+        // A new address every time: with the old one, iOS can start it in the process that it is just closing.
+        context.baseURL = URL(string: "\(Self.scheme)://\(UUID().uuidString.lowercased())/")!
         for permission in context.webExtension.requestedPermissions {
             context.setPermissionStatus(.grantedExplicitly, for: permission)
         }
@@ -99,8 +100,6 @@ final class AdBlocker: NSObject {
             context.setPermissionStatus(.grantedExplicitly, for: pattern)
         }
         try controller.load(context)
-        // uBlock Origin Lite switches its filters on when a window gets the focus
-        controller.didFocusWindow(window)
     }
 
     /// Only pages of the extension can send it messages, so this opens its settings page for a moment.
@@ -115,18 +114,26 @@ final class AdBlocker: NSObject {
         while page.isLoading { try await Task.sleep(for: .milliseconds(50)) }
         let answer = try await page.callAsyncJavaScript("""
             const pause = time => new Promise(resolve => setTimeout(resolve, time));
-            // iOS stops an extension after 30 seconds without messages, even in the middle of its first setup
-            const awake = setInterval(() => browser.runtime.sendMessage({ what: 'app:awake' }), 5000);
+            const ask = (message, time) => Promise.race([browser.runtime.sendMessage(message), pause(time)]);
+            let done = false;
+            (async () => {
+                while (!done) {
+                    // iOS stops an extension after 30 seconds without messages, even in the middle of its first setup.
+                    // When there is no answer, this stays quiet for longer, so that iOS replaces a page that hangs.
+                    await ask({ what: 'app:awake' }, 40000).catch(() => {});
+                    await pause(5000);
+                }
+            })();
             const end = Date.now() + 300000;
             try {
                 while (Date.now() < end) {
-                    const answer = await Promise.race([browser.runtime.sendMessage(message), pause(end - Date.now())]);
+                    const answer = await ask(message, end - Date.now());
                     // An empty answer means that the extension was not listening yet
                     if (answer !== undefined && answer !== null) { return answer; }
                     await pause(500);
                 }
             } finally {
-                clearInterval(awake);
+                done = true;
             }
             """, arguments: ["message": message], contentWorld: .page)
         guard answer != nil else { throw NoAnswer() }
