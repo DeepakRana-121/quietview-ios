@@ -33,6 +33,7 @@ struct AdBlockerTests {
         let requestsAfter = try await adRequests()
         report["4 requests with blocker"] = requestsAfter
         report["5 video with blocker"] = try await videoPage("with")
+        report["5 requests from the video page"] = try await requests(from: browser.webView)
 
         report["5 inside the blocker, later"] = try await insideBlocker()
         report["6 second start"] = try await secondsToBlock { await browser.adBlocker.start() }
@@ -73,6 +74,10 @@ struct AdBlockerTests {
         let page = WKWebView(frame: .zero, configuration: configuration)
         page.load(URLRequest(url: try #require(URL(string: "https://example.com"))))
         try await wait(seconds: 60) { !page.isLoading }
+        return try await requests(from: page)
+    }
+
+    private func requests(from page: WKWebView) async throws -> [String: Any] {
         let answers = try await page.callAsyncJavaScript("""
             const urls = {
                 'doubleclick': 'https://securepubads.g.doubleclick.net/tag/js/gpt.js',
@@ -84,13 +89,17 @@ struct AdBlockerTests {
                 'not an ad 2': 'https://www.wikipedia.org/',
                 'not an ad 3': 'https://www.gstatic.com/generate_204',
             };
-            const result = {};
+            const result = { 'page': location.href, 'errors': [] };
+            const image = new Image();
+            image.src = urls['not an ad'] + '?' + Date.now();
+            result['not an ad, as an image'] = await image.decode().then(() => 'loaded', () => 'blocked');
             await Promise.all(Object.entries(urls).map(async ([name, url]) => {
                 try {
                     await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(20000) });
                     result[name] = 'loaded';
                 } catch (error) {
                     result[name] = error.name === 'TimeoutError' ? 'timeout' : 'blocked';
+                    result.errors.push(name + ': ' + error);
                 }
             }));
             return result;

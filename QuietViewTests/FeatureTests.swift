@@ -61,12 +61,13 @@ struct FeatureTests {
 
     @Test func reloadsAfterACrash() async throws {
         try await open("https://m.youtube.com")
-        crash()
-        try await Task.sleep(for: .seconds(2))
+        try await crash()
         try await wait(60) { !browser.webView.isLoading }
         #expect(try await number("return document.body.childElementCount") > 0)
         #expect(browser.problem == nil)
-        crash()
+        // Twice within 10 seconds, however long the reload above took
+        try await crash()
+        if browser.problem == nil { try await crash() }
         try await wait(10) { browser.problem != nil }
         #expect(browser.problem?.hasPrefix("This page keeps closing") == true)
         browser.retry()
@@ -126,8 +127,13 @@ struct FeatureTests {
         #expect(after - before > 15)
     }
 
-    private func crash() {
-        kill(browser.webView.value(forKey: "_webProcessIdentifier") as! pid_t, SIGKILL)
+    private func crash() async throws {
+        func process() -> pid_t { browser.webView.value(forKey: "_webProcessIdentifier") as! pid_t }
+        try await wait(10) { process() > 0 }
+        // Number 0 would stop the app itself
+        try #require(process() > 0)
+        kill(process(), SIGKILL)
+        try await Task.sleep(for: .seconds(2))
     }
 
     private func open(_ address: String) async throws {
