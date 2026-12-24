@@ -154,5 +154,6 @@ struct FeatureTests {
         while !done(), Date.now < end { try await Task.sleep(for: .milliseconds(200)) }
     }
 
-    private func say(_ text: String) { print("REPORT \(text)") }
+    /// Written at once, so nothing is lost when a test stops early.
+    private func say(_ text: String) { FileHandle.standardError.write(Data("REPORT \(text)\n".utf8)) }
 }

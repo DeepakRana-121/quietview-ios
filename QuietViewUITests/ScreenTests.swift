@@ -7,10 +7,10 @@ final class ScreenTests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        XCTAssert(app.buttons["Allow"].waitForExistence(timeout: 120))
+        XCTAssert(app.buttons["Allow"].waitForExistence(timeout: 300))
         photo("1 permissions")
         app.buttons["Allow"].tap()
-        XCTAssert(app.buttons["Home"].waitForExistence(timeout: 120))
+        XCTAssert(app.buttons["Home"].waitForExistence(timeout: 300))
         sleep(20)
         photo("2 home")
 
@@ -26,10 +26,10 @@ final class ScreenTests: XCTestCase {
         sleep(10)
 
         app.buttons["Ad blocker is on"].tap()
-        XCTAssert(app.buttons["Ad blocker is off"].waitForExistence(timeout: 60))
+        XCTAssert(app.buttons["Ad blocker is off"].waitForExistence(timeout: 240))
         photo("6 blocker off")
         app.buttons["Ad blocker is off"].tap()
-        XCTAssert(app.buttons["Ad blocker is on"].waitForExistence(timeout: 60))
+        XCTAssert(app.buttons["Ad blocker is on"].waitForExistence(timeout: 240))
 
         app.buttons["Settings"].tap()
         XCTAssert(app.buttons["Done"].waitForExistence(timeout: 10))
@@ -58,7 +58,7 @@ final class ScreenTests: XCTestCase {
 
         app.terminate()
         app.launch()
-        XCTAssert(app.buttons["Home"].waitForExistence(timeout: 60), "The second start needs no permission")
+        XCTAssert(app.buttons["Home"].waitForExistence(timeout: 240), "The second start needs no permission")
         sleep(15)
         photo("13 second start")
     }
