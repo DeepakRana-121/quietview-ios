@@ -27,11 +27,18 @@ struct AdBlockerTests {
         report["3 seconds to start"] = Date.now.timeIntervalSince(start)
         report["3 state"] = "\(browser.adBlocker.state)"
         report["3 level"] = "\(browser.adBlocker.level)"
+        report["3 inside the blocker"] = try await insideBlocker()
         #expect(browser.adBlocker.state == .ready)
 
         let requestsAfter = try await adRequests()
         report["4 requests with blocker"] = requestsAfter
         report["5 video with blocker"] = try await videoPage("with")
+
+        report["5 inside the blocker, later"] = try await insideBlocker()
+        await browser.adBlocker.start()
+        report["5 state after a second start"] = "\(browser.adBlocker.state)"
+        report["5 inside the blocker, second start"] = try await insideBlocker()
+        #expect(browser.adBlocker.state == .ready)
 
         try await browser.adBlocker.setLevel(.complete)
         report["6 level"] = "\(browser.adBlocker.level)"
@@ -55,7 +62,9 @@ struct AdBlockerTests {
                 'googlesyndication': 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js',
                 'analytics': 'https://www.google-analytics.com/analytics.js',
                 'taboola': 'https://cdn.taboola.com/libtrc/loader.js',
-                'not an ad': 'https://www.gstatic.com/generate_204',
+                'not an ad': 'https://i.ytimg.com/vi/dQw4w9WgXcQ/default.jpg',
+                'not an ad 2': 'https://www.wikipedia.org/',
+                'not an ad 3': 'https://www.gstatic.com/generate_204',
             };
             const result = {};
             await Promise.all(Object.entries(urls).map(async ([name, url]) => {
@@ -93,11 +102,39 @@ struct AdBlockerTests {
                 'adSlots': player?.adSlots?.length ?? 0,
                 'removes ad data': !sample.playerResponse?.adPlacements,
                 'ad is playing': count('.ad-showing, .ad-interrupting') > 0,
-                'ads on the page': count('ad-slot-renderer, ytm-companion-slot, ytm-promoted-video-renderer, ytm-promoted-sparkles-web-renderer'),
+                'ads on the page': [...document.querySelectorAll('ad-slot-renderer, ytm-companion-slot, ytm-promoted-video-renderer, ytm-promoted-sparkles-web-renderer')].map(e => e.localName + ' height ' + e.offsetHeight),
                 'video time': video?.currentTime ?? -1,
                 'video length': video?.duration || -1,
             };
             """)
+    }
+
+    /// Asks the parts of the extension what they see, each with its own time limit.
+    private func insideBlocker() async throws -> [String: Any] {
+        let context = try #require(browser.adBlocker.context)
+        let page = WKWebView(frame: .zero, configuration: try #require(context.webViewConfiguration))
+        page.load(URLRequest(url: try #require(context.optionsPageURL)))
+        try await wait(seconds: 30) { !page.isLoading }
+        let answers = try await page.callAsyncJavaScript("""
+            const result = {};
+            const ask = async (name, question) => {
+                const limit = new Promise(resolve => setTimeout(resolve, 15000, 'NO ANSWER'));
+                try { result[name] = await Promise.race([question(), limit]) ?? 'nothing'; }
+                catch (error) { result[name] = 'ERROR ' + error.message; }
+            };
+            await ask('address', async () => browser.runtime.getURL(''));
+            await ask('page scripts', async () => (await browser.scripting.getRegisteredContentScripts()).map(s => s.id + ' ' + s.world));
+            await ask('filter lists', () => browser.declarativeNetRequest.getEnabledRulesets());
+            await ask('saved settings', async () => Object.keys(await browser.storage.local.get(null)));
+            await ask('session settings', async () => Object.keys(await browser.storage.session.get(null)));
+            await ask('tabs', async () => (await browser.tabs.query({})).map(tab => tab.url));
+            await ask('windows', async () => (await browser.windows.getAll()).map(w => w.type + ' private:' + w.incognito + ' focused:' + w.focused));
+            await ask('answer', () => browser.runtime.sendMessage({ what: 'getDefaultFilteringMode' }));
+            return result;
+            """, contentWorld: .page)
+        var result = try #require(answers as? [String: Any])
+        result["errors"] = context.errors.prefix(12).map(\.localizedDescription)
+        return result
     }
 
     private func open(_ address: String) async throws {

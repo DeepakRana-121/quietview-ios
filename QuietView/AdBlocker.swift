@@ -21,12 +21,15 @@ final class AdBlocker: NSObject {
     /// A page of the extension that carries messages, only there while a message is sent.
     private(set) var helper: WKWebView?
 
+    private static let scheme = "safari-web-extension"
+
     let controller = WKWebExtensionController()
     @ObservationIgnored var window: ExtensionWindow?
-    @ObservationIgnored private var context: WKWebExtensionContext?
+    @ObservationIgnored private(set) var context: WKWebExtensionContext?
 
     override init() {
         super.init()
+        WKWebExtension.MatchPattern.registerCustomURLScheme(Self.scheme)
         controller.delegate = self
     }
 
@@ -70,6 +73,8 @@ final class AdBlocker: NSObject {
         let context = WKWebExtensionContext(for: blocker)
         // A fixed name keeps the extension's settings when the app starts again
         context.uniqueIdentifier = "uBOLite"
+        // uBlock Origin Lite uses its Safari fixes only when its address looks like this
+        context.baseURL = URL(string: "\(Self.scheme)://ubolite/")!
         for permission in blocker.requestedPermissions {
             context.setPermissionStatus(.grantedExplicitly, for: permission)
         }
