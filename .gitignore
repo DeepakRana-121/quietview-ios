@@ -1,0 +1,16 @@
+# Made by the build
+*.xcodeproj
+build/
+Payload/
+*.ipa
+.DS_Store
+
+# Private files that must never be uploaded
+*.jks
+*.keystore
+*.p12
+*.p8
+*.pem
+*.cer
+*.mobileprovision
+.env*
