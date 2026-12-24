@@ -23,11 +23,12 @@ final class AdBlocker: NSObject {
 
     private static let scheme = "safari-web-extension"
 
-    let controller = WKWebExtensionController()
+    let controller: WKWebExtensionController
     @ObservationIgnored var window: ExtensionWindow?
     @ObservationIgnored private(set) var context: WKWebExtensionContext?
 
-    override init() {
+    init(configuration: WKWebExtensionController.Configuration = .default()) {
+        controller = WKWebExtensionController(configuration: configuration)
         super.init()
         WKWebExtension.MatchPattern.registerCustomURLScheme(Self.scheme)
         controller.delegate = self
