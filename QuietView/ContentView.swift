@@ -52,9 +52,8 @@ struct ContentView: View {
         .sheet(isPresented: $showsSettings) { SettingsView(browser: browser) }
         .preferredColorScheme(lightTheme ? .light : .dark)
         .task { await adBlocker.start() }
-        .onChange(of: adBlocker.state) {
-            guard adBlocker.state == .ready else { return }
-            browser.load(browser.webView.url ?? Browser.home)
+        .onChange(of: adBlocker.state == .ready ? adBlocker.level : nil) { _, readyLevel in
+            if readyLevel != nil { browser.load(browser.webView.url ?? Browser.home) }
         }
     }
 

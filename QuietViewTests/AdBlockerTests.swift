@@ -36,11 +36,10 @@ struct AdBlockerTests {
         report["5 requests from the video page"] = try await requests(from: browser.webView)
 
         report["5 inside the blocker, later"] = try await insideBlocker()
-        report["6 second start"] = try await secondsToBlock { await browser.adBlocker.start() }
-        report["6 inside the blocker, second start"] = try await insideBlocker()
         await browser.adBlocker.setLevel(.off)
         #expect(try await adRequests()["doubleclick"] as? String == "loaded")
         report["6 on again"] = try await secondsToBlock { await browser.adBlocker.setLevel(.optimal) }
+        report["6 inside the blocker, on again"] = try await insideBlocker()
 
         await browser.adBlocker.setLevel(.complete)
         report["7 video with blocker, complete"] = try await videoPage("complete")

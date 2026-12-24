@@ -48,24 +48,27 @@ final class AdBlocker: NSObject {
     func start() async {
         state = .loading
         do {
-            let blocker = try await WKWebExtension(resourceBaseURL: Bundle.main.bundleURL.appending(path: "uBOLite/"))
-            let permissions = (blocker.requestedPermissionMatchPatterns.map(\.string)
-                + blocker.requestedPermissions.map(\.rawValue)).sorted()
-            guard UserDefaults.standard.stringArray(forKey: "acceptedPermissions") == permissions else {
-                state = .asking(permissions)
-                return
-            }
-            if let context, context.isLoaded { try controller.unload(context) }
-            let context = WKWebExtensionContext(for: blocker)
-            self.context = context
             // Off means not loaded: the extension's own "off" makes iOS prepare all filters again, twice
-            if level != .off {
-                try load(context)
-                // The extension answers only after it has set up its filters
-                try await send(["what": "setDefaultFilteringMode", "level": level.rawValue])
+            if let context, context.isLoaded {
+                if level == .off { try controller.unload(context) }
+            } else {
+                let blocker = try await WKWebExtension(resourceBaseURL: Bundle.main.bundleURL.appending(path: "uBOLite/"))
+                let permissions = (blocker.requestedPermissionMatchPatterns.map(\.string)
+                    + blocker.requestedPermissions.map(\.rawValue)).sorted()
+                guard UserDefaults.standard.stringArray(forKey: "acceptedPermissions") == permissions else {
+                    state = .asking(permissions)
+                    return
+                }
+                let context = WKWebExtensionContext(for: blocker)
+                self.context = context
+                if level != .off { try load(context) }
             }
+            // The extension answers only after it has set up its filters
+            if level != .off { try await send(["what": "setDefaultFilteringMode", "level": level.rawValue]) }
             state = .ready
         } catch {
+            // Retry loads it again
+            if let context, context.isLoaded { try? controller.unload(context) }
             state = .failed("The ad blocker could not start.\n\n\(error.localizedDescription)")
         }
     }
