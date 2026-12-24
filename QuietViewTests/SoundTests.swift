@@ -13,7 +13,7 @@ struct SoundTests {
         browser.webView.loadHTMLString(
             "<video src='https://media.w3.org/2010/05/sintel/trailer.mp4' playsinline loop></video>",
             baseURL: URL(string: "https://m.youtube.com/watch"))
-        try await Task.sleep(for: .seconds(8))
+        try await wait(60) { try await js("return document.querySelector('video') !== null") as? Bool == true }
         try await js("""
             const video = document.querySelector('video');
             window.log = [];

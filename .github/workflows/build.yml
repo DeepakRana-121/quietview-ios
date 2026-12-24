@@ -94,8 +94,10 @@ jobs:
       - *project
       # First the build, then the simulator: at the same time they slow each other down
       - name: Build the app and its tests
-        run: >
-          xcodebuild build-for-testing -quiet -project QuietView.xcodeproj -scheme QuietView
+        run: |
+          # A computer that has just started does not know its simulators yet
+          until xcrun simctl list devices available | grep -q "iPhone 17 ("; do sleep 5; done
+          xcodebuild build-for-testing -quiet -project QuietView.xcodeproj -scheme QuietView \
           -destination "platform=iOS Simulator,name=iPhone 17" -derivedDataPath build
       - name: Start the iPhone simulator
         run: xcrun simctl bootstatus "iPhone 17" -b > /dev/null
