@@ -104,10 +104,16 @@ jobs:
       - name: Test
         timeout-minutes: 20
         shell: bash
-        run: >
-          xcodebuild test-without-building -project QuietView.xcodeproj -scheme QuietView
-          -destination "platform=iOS Simulator,name=iPhone 17" -derivedDataPath build
-          -parallel-testing-enabled NO -collect-test-diagnostics never
+        run: |
+          # Takes the pictures that ScreenTests asks for
+          while sleep 1; do
+            for wish in /tmp/*.want; do
+              [ -e "$wish" ] && xcrun simctl io booted screenshot "${wish%.want}.png" && rm "$wish"
+            done
+          done > /dev/null 2>&1 &
+          xcodebuild test-without-building -project QuietView.xcodeproj -scheme QuietView \
+          -destination "platform=iOS Simulator,name=iPhone 17" -derivedDataPath build \
+          -parallel-testing-enabled NO -collect-test-diagnostics never \
           -only-testing:${{ matrix.target }}/${{ matrix.suite }} 2>&1 | tee test.log | grep --line-buffered -E "^(◇|✔|✘|REPORT)|error:|TEST|gpuProcessExited"
       - name: Show the results
         if: always()

@@ -94,6 +94,32 @@ struct FeatureTests {
         #expect(browser.adBlocker.level == .optimal)
     }
 
+    @Test func playsTheNextVideo() async throws {
+        // A copy of the player: the real one often asks GitHub's computers to sign in
+        browser.webView.loadHTMLString(
+            "<div id='movie_player'><video src='https://media.w3.org/2010/05/sintel/trailer.mp4' playsinline></video></div>",
+            baseURL: URL(string: "https://m.youtube.com/watch?v=first"))
+        try await wait(60) { !browser.webView.isLoading }
+        try await js("""
+            const player = document.getElementById('movie_player'), video = player.querySelector('video');
+            window.asked = 0;
+            player.getVideoData = () => ({ video_id: 'first' });
+            player.nextVideo = () => { asked += 1; };
+            window.playEnd = async () => {
+                video.play();
+                while (!(video.duration > 0)) { await new Promise(done => setTimeout(done, 100)); }
+                video.currentTime = video.duration - 1;
+                await new Promise(done => video.addEventListener('ended', done, { once: true }));
+                await new Promise(done => setTimeout(done, 5000));
+                return asked;
+            };
+            return 0;
+            """)
+        #expect(try await number("return await playEnd()") == 1)
+        // A playlist has already moved on to its next video
+        #expect(try await number("history.pushState({}, '', '/watch?v=second'); return await playEnd()") == 1)
+    }
+
     private func crash() async throws {
         func process() -> pid_t { browser.webView.value(forKey: "_webProcessIdentifier") as! pid_t }
         try await wait(10) { process() > 0 }

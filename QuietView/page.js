@@ -37,4 +37,16 @@
         pausedAt = Date.now();
         goOn();
     }, true);
+
+    // YouTube starts the next video only when its own autoplay switch is on, and only after a long countdown
+    addEventListener('ended', event => {
+        const player = document.getElementById('movie_player');
+        if (!player?.contains(event.target)) { return; }
+        // In the background iOS stops the app soon after the sound ends
+        setTimeout(() => {
+            // Not when the user or a playlist has already moved on
+            const same = event.target.ended && location.search.includes(player.getVideoData().video_id);
+            if (same) { player.nextVideo(); }
+        }, isHidden.call(document) ? 500 : 3000);
+    }, true);
 })();

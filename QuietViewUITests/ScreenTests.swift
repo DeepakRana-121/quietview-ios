@@ -77,7 +77,9 @@ final class ScreenTests: XCTestCase {
 
     @MainActor
     private func photo(_ name: String) {
-        // The simulator writes on the Mac's own disk, so the picture stays even when the test stops early
-        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(filePath: "/tmp/\(name).png"))
+        // The build script takes the picture: on a busy computer the test's own pictures time out
+        let wish = URL(filePath: "/tmp/\(name).want")
+        XCTAssertNoThrow(try Data().write(to: wish))
+        for _ in 0..<60 where FileManager.default.fileExists(atPath: wish.path(percentEncoded: false)) { sleep(1) }
     }
 }
